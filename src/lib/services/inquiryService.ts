@@ -17,35 +17,25 @@ export async function submitClientInquiry(inquiry: ClientInquiry): Promise<Submi
     errors: [],
   };
 
-  try {
-    // 1. Save to Google Sheets (Parallel execution or sequential is fine)
-    const sheetsPromise = saveInquiryToGoogleSheets(inquiry)
-      .then((success) => {
-        result.sheetsSaved = success;
-        if (!success) result.errors.push("Failed to write to Google Sheets");
-      })
-      .catch((err) => {
-        result.errors.push(`Google Sheets error: ${err.message || err}`);
-      });
+  const [sheetsResult, emailResult] = await Promise.allSettled([
+    saveInquiryToGoogleSheets(inquiry),
+    sendInquiryEmailNotification(inquiry),
+  ]);
 
-    // 2. Send email notification
-    const emailPromise = sendInquiryEmailNotification(inquiry)
-      .then((success) => {
-        result.emailSent = success;
-        if (!success) result.errors.push("Failed to send email notification");
-      })
-      .catch((err) => {
-        result.errors.push(`Email notification error: ${err.message || err}`);
-      });
-
-    // Wait for both integrations to run
-    await Promise.all([sheetsPromise, emailPromise]);
-
-    // Success condition: we require at least one provider to succeed, or since it falls back to mock logging, we count it as true if no throw
-    result.success = true; // In production, we can adjust this logic based on configuration
-  } catch (error: any) {
-    result.errors.push(`General ingestion failure: ${error?.message || error}`);
+  if (sheetsResult.status === "fulfilled") {
+    result.sheetsSaved = sheetsResult.value;
+    if (!sheetsResult.value) result.errors.push("Could not save the submission to Google Sheets.");
+  } else {
+    result.errors.push("Google Sheets error: " + String(sheetsResult.reason));
   }
 
+  if (emailResult.status === "fulfilled") {
+    result.emailSent = emailResult.value;
+    if (!emailResult.value) result.errors.push("Could not send the email notification.");
+  } else {
+    result.errors.push("Email notification error: " + String(emailResult.reason));
+  }
+
+  result.success = result.sheetsSaved && result.emailSent;
   return result;
 }
