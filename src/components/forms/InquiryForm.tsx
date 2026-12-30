@@ -97,17 +97,24 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
 
       const responseData = await response.json();
 
-      if (!response.ok) {
-        if (responseData.errors && Array.isArray(responseData.errors)) {
+      if (!response.ok || !responseData.success) {
+        if (responseData.errors && Array.isArray(responseData.errors) && responseData.errors[0]?.field) {
           const apiErrors: Record<string, string> = {};
-          responseData.errors.forEach((err: any) => {
+          responseData.errors.forEach((err: { field: string; message: string }) => {
             apiErrors[err.field] = err.message;
           });
           setErrors(apiErrors);
           throw new Error("Validation failed. Please review the highlighted fields.");
-        } else {
-          throw new Error(responseData.message || "Something went wrong. Please try again.");
         }
+
+        const integrationErrors = Array.isArray(responseData.errors)
+          ? responseData.errors.join(" ")
+          : "";
+        throw new Error(
+          integrationErrors ||
+          responseData.message ||
+          "We could not submit your inquiry. Please try again.",
+        );
       }
 
       setStatus("success");
