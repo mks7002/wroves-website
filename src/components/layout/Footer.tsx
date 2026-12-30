@@ -27,8 +27,8 @@ export const Footer: React.FC = () => {
               Wroves is a managed digital execution and service coordination partner. We scope requirements, source top remote specialists, and manage delivery through one central contact.
             </p>
             <div className="flex gap-4">
-              <a href={siteConfig.socials.twitter} target="_blank" rel="noreferrer" className="hover:text-zinc-100 transition-colors" aria-label="Twitter link">
-                Twitter
+              <a href="https://www.youtube.com/@wroves" target="_blank" rel="noreferrer" className="hover:text-zinc-100 transition-colors" aria-label="Wroves YouTube channel">
+                YouTube
               </a>
               <a href={siteConfig.socials.linkedin} target="_blank" rel="noreferrer" className="hover:text-zinc-100 transition-colors" aria-label="LinkedIn link">
                 LinkedIn
