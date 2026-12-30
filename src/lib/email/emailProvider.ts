@@ -1,87 +1,44 @@
 import { ClientInquiry } from "@/types/inquiry";
 import { env } from "../config/env";
 
-export async function sendInquiryEmailNotification(inquiry: ClientInquiry): Promise<boolean> {
-  const apiKey = env.resendApiKey;
-  const toEmail = env.notificationEmail;
-  const fromEmail = env.senderEmail;
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] || character);
 
-  if (!apiKey) {
-    console.log("[Email Provider - Mock] Resend API key not configured. Logging notification draft: ");
-    console.log(`
-      To: ${toEmail}
-      From: ${fromEmail}
-      Subject: New Project Inquiry from ${inquiry.name} (${inquiry.company || "No Company"})
-      ---
-      Name: ${inquiry.name}
-      Email: ${inquiry.email}
-      Phone: ${inquiry.phone || "N/A"}
-      Company: ${inquiry.company || "N/A"}
-      Website/Link: ${inquiry.website || "N/A"}
-      Project Type: ${inquiry.projectType}
-      Budget: ${inquiry.budget}
-      Timeline: ${inquiry.timeline || "N/A"}
-      
-      Details:
-      ${inquiry.details}
-      
-      Source Page: ${inquiry.source || "Direct"}
-    `);
-    return true;
+export async function sendInquiryEmailNotification(inquiry: ClientInquiry): Promise<boolean> {
+  const { resendApiKey, notificationEmail, senderEmail } = env;
+
+  if (!resendApiKey || !notificationEmail || !senderEmail) {
+    console.error("[Email Provider] Missing RESEND_API_KEY, NOTIFICATION_EMAIL, or SENDER_EMAIL.");
+    return false;
   }
 
   try {
+    const rows = [
+      ["Name", inquiry.name],
+      ["Email", inquiry.email],
+      ["Phone", inquiry.phone || "N/A"],
+      ["Company", inquiry.company || "N/A"],
+      ["Website / Portfolio", inquiry.website || "N/A"],
+      ["Form / Service", inquiry.projectType],
+      ["Budget", inquiry.budget],
+      ["Timeline", inquiry.timeline || "N/A"],
+      ["Source", inquiry.source || "Direct"],
+    ];
+
     const htmlContent = `
-      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e4e4e7; border-radius: 8px;">
-        <h2 style="color: #b84444; border-bottom: 2px solid #b84444; padding-bottom: 10px; margin-top: 0;">New Project Inquiry - Wroves</h2>
-        
-        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold; width: 35%;">Client Name:</td>
-            <td style="padding: 8px 0;">${inquiry.name}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Email:</td>
-            <td style="padding: 8px 0;"><a href="mailto:${inquiry.email}">${inquiry.email}</a></td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">WhatsApp / Phone:</td>
-            <td style="padding: 8px 0;">${inquiry.phone || "N/A"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Company / Brand:</td>
-            <td style="padding: 8px 0;">${inquiry.company || "N/A"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Website / Link:</td>
-            <td style="padding: 8px 0;">${inquiry.website ? `<a href="${inquiry.website}" target="_blank">${inquiry.website}</a>` : "N/A"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Project Type:</td>
-            <td style="padding: 8px 0;"><span style="background: #fee2e2; color: #b91c1c; padding: 3px 8px; border-radius: 4px; font-size: 0.9em; font-weight: bold;">${inquiry.projectType}</span></td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Budget:</td>
-            <td style="padding: 8px 0; font-weight: bold; color: #15803d;">${inquiry.budget}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Preferred Timeline:</td>
-            <td style="padding: 8px 0;">${inquiry.timeline || "N/A"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; font-weight: bold;">Source:</td>
-            <td style="padding: 8px 0; font-style: italic;">${inquiry.source || "Direct"}</td>
-          </tr>
+      <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:24px;color:#18181b">
+        <h2 style="color:#b84444">New Wroves Website Submission</h2>
+        <table style="width:100%;border-collapse:collapse">
+          ${rows.map(([label, value]) => `<tr><td style="padding:9px;border-bottom:1px solid #eee;font-weight:bold">${escapeHtml(label)}</td><td style="padding:9px;border-bottom:1px solid #eee">${escapeHtml(value)}</td></tr>`).join("")}
         </table>
-        
-        <div style="margin-top: 25px; padding: 15px; background: #f4f4f5; border-radius: 6px; border-left: 4px solid #71717a;">
-          <h3 style="margin-top: 0; margin-bottom: 8px; font-size: 1.1em; color: #18181b;">Project Details & Requirements</h3>
-          <p style="margin: 0; white-space: pre-wrap; line-height: 1.5; color: #27272a;">${inquiry.details}</p>
-        </div>
-        
-        <p style="font-size: 0.85em; color: #71717a; margin-top: 30px; text-align: center; border-top: 1px solid #e4e4e7; padding-top: 15px;">
-          This inquiry was submitted from the Wroves website lead-generation system.
-        </p>
+        <h3>Details</h3>
+        <p style="white-space:pre-wrap;line-height:1.6">${escapeHtml(inquiry.details)}</p>
       </div>
     `;
 
@@ -89,25 +46,25 @@ export async function sendInquiryEmailNotification(inquiry: ClientInquiry): Prom
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: `Wroves Lead Ingestion <${fromEmail}>`,
-        to: [toEmail],
-        subject: `[Wroves Inquiry] ${inquiry.projectType} - ${inquiry.name}`,
+        from: `Wroves Website <${senderEmail}>`,
+        to: [notificationEmail],
+        reply_to: inquiry.email,
+        subject: `[Wroves Website] ${inquiry.projectType} - ${inquiry.name}`,
         html: htmlContent,
       }),
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      console.error("[Email Provider - Error] Resend API responded with error:", errorData);
+      console.error("[Email Provider] Resend rejected the notification:", await response.text());
       return false;
     }
 
     return true;
   } catch (error) {
-    console.error("[Email Provider - Error] Failed to send email via Resend:", error);
+    console.error("[Email Provider] Failed to send notification:", error);
     return false;
   }
 }
