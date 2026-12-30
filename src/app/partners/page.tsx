@@ -66,13 +66,21 @@ export default function PartnersPage() {
     }
 
     try {
-      // For now, save interest via a mock or log. In the future, this can submit to a /api/partners endpoint
-      // We will make a POST to the same lead pipeline but flag it as a partner application,
-      // or simply log it and show a success screen.
-      console.log("[Partner Application Submitted]:", { ...formData, timestamp });
-      
-      // Let's delay to simulate network latency
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      const response = await fetch("/api/partners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...formData, formTimestamp: timestamp }),
+      });
+      const responseData = await response.json();
+
+      if (!response.ok || !responseData.success) {
+        throw new Error(
+          responseData.errors?.join(" ") ||
+          responseData.message ||
+          "We could not submit your application. Please try again.",
+        );
+      }
+
       setStatus("success");
     } catch (err) {
       setStatus("error");
@@ -135,7 +143,7 @@ export default function PartnersPage() {
                 <form onSubmit={handleSubmit} className="bg-zinc-950 border border-zinc-900 rounded-xl p-6 md:p-10 space-y-6 shadow-2xl">
                   {status === "error" && (
                     <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-md text-sm font-medium">
-                      An error occurred. Please try again.
+                      We could not submit your application. Please try again in a moment.
                     </div>
                   )}
 
